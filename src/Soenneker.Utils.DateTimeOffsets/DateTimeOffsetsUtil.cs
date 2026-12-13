@@ -30,16 +30,15 @@ public static class DateTimeOffsetsUtil
     [Pure]
     public static DateTimeOffset CreateUtcDateTimeOffset(int? year = null, int? month = null, int? day = null, int? hour = null, int? minute = null, int? second = null)
     {
-        DateTimeOffset utcNow = DateTimeOffset.UtcNow;
+        if (year.HasValue && month.HasValue && day.HasValue && hour.HasValue && minute.HasValue && second.HasValue)
+            return new DateTimeOffset(year.Value, month.Value, day.Value, hour.Value, minute.Value, second.Value, TimeSpan.Zero);
 
-        year ??= utcNow.Year;
-        month ??= utcNow.Month;
-        day ??= utcNow.Day;
-        hour ??= utcNow.Hour;
-        minute ??= utcNow.Minute;
-        second ??= utcNow.Second;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (year is null && month is null && day is null && hour is null && minute is null && second is null)
+            return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond));
 
-        return new DateTimeOffset(year.Value, month.Value, day.Value, hour.Value, minute.Value, second.Value, TimeSpan.Zero);
+        return new DateTimeOffset(year ?? now.Year, month ?? now.Month, day ?? now.Day, hour ?? now.Hour, minute ?? now.Minute,
+            second ?? now.Second, TimeSpan.Zero);
     }
 
     /// <summary>
@@ -61,7 +60,9 @@ public static class DateTimeOffsetsUtil
     [Pure]
     public static DateTimeOffset CreateTzDateTimeOffset(TimeZoneInfo timeZoneInfo, int? year = null, int? month = null, int? day = null, int? hour = null, int? minute = null, int? second = null)
     {
-        DateTime now = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZoneInfo);
+        DateTime now = year.HasValue && month.HasValue && day.HasValue && hour.HasValue && minute.HasValue && second.HasValue
+            ? default
+            : TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZoneInfo);
         var wallTime = new DateTime(year ?? now.Year, month ?? now.Month, day ?? now.Day, hour ?? now.Hour, minute ?? now.Minute,
             second ?? now.Second, DateTimeKind.Unspecified);
 
