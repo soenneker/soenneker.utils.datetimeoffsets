@@ -94,7 +94,7 @@ public static class DateTimeOffsetsUtil
 
         while (endDate < endAt)
         {
-            startDate = startDate.ToStartOfNextTzWeek(timeZoneInfo);
+            startDate = endDate.AddTicks(1);
             endDate = startDate.ToEndOfTzWeek(timeZoneInfo);
 
             result.Add((startDate, endDate));
@@ -127,7 +127,7 @@ public static class DateTimeOffsetsUtil
 
         while (endDate < endAt)
         {
-            startDate = startDate.ToStartOfNextTzMonth(timeZoneInfo);
+            startDate = endDate.AddTicks(1);
             endDate = startDate.ToEndOfTzMonth(timeZoneInfo);
 
             result.Add((startDate, endDate));
