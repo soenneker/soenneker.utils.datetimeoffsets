@@ -92,10 +92,13 @@ public static class DateTimeOffsetsUtil
 
         result.Add((startDate, endDate));
 
+        bool isUtc = ReferenceEquals(timeZoneInfo, TimeZoneInfo.Utc);
         while (endDate < endAt)
         {
             startDate = endDate.AddTicks(1);
-            endDate = startDate.ToEndOfTzWeek(timeZoneInfo);
+            endDate = isUtc
+                ? startDate.AddTicks(7 * TimeSpan.TicksPerDay).AddTicks(-1)
+                : startDate.ToEndOfTzWeek(timeZoneInfo);
 
             result.Add((startDate, endDate));
         }
