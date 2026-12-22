@@ -60,4 +60,22 @@ public sealed class DateTimeOffsetsUtilTests
         if (months.Count != 2 || months.Capacity != months.Count || months[1].startAt != first.AddMonths(1).AddHours(-14))
             throw new InvalidOperationException("Expected the first tick of February in Tokyo.");
     }
+
+    [Test]
+    [Arguments(1900, 28)]
+    [Arguments(2000, 29)]
+    [Arguments(2024, 29)]
+    public void Utc_months_cross_year_end_and_observe_leap_years(int year, int days)
+    {
+        var start = new System.DateTime(year - 1, 12, 15, 0, 0, 0, DateTimeKind.Utc);
+        var ranges = DateTimeOffsetsUtil.GetMonthlyDateTimeOffsetsBetween(start, start.AddMonths(3), TimeZoneInfo.Utc);
+        if (ranges.Count != 4 || ranges[2].startAt.Month != 2 || ranges[2].endAt.Day != days)
+            throw new InvalidOperationException("Incorrect February range.");
+
+        for (int i = 1; i < ranges.Count; i++)
+        {
+            if (ranges[i - 1].endAt.AddTicks(1) != ranges[i].startAt)
+                throw new InvalidOperationException("Month boundaries must be contiguous.");
+        }
+    }
 }

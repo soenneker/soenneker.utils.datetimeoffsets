@@ -3,6 +3,8 @@ using Soenneker.Extensions.DateTimeOffsets.Weeks;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Contracts;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Soenneker.Utils.DateTimeOffsets;
 
@@ -90,19 +92,7 @@ public static class DateTimeOffsetsUtil
     {
         const long ticksPerWeek = 7 * TimeSpan.TicksPerDay;
         if (ReferenceEquals(timeZoneInfo, TimeZoneInfo.Utc))
-        {
-            // The DateTime epoch is a Monday. Weeks in UTC always have exactly seven days.
-            long first = startAt.UtcTicks / ticksPerWeek * ticksPerWeek;
-            int count = 1 + (int)(Math.Max(0L, endAt.UtcTicks - first) / ticksPerWeek);
-            var weeks = new List<(DateTimeOffset, DateTimeOffset)>(count);
-            for (int i = 0; i < count; i++, first += ticksPerWeek)
-            {
-                var start = new DateTimeOffset(new DateTime(first, DateTimeKind.Utc));
-                weeks.Add((start, start.AddTicks(ticksPerWeek - 1)));
-            }
-
-            return weeks;
-        }
+            return GetUtcWeeklyDateTimeOffsetsBetween(startAt, endAt);
 
         DateTimeOffset startDate = startAt.ToStartOfTzWeek(timeZoneInfo);
         DateTimeOffset nextStart = startDate.ToStartOfNextTzWeek(timeZoneInfo);
@@ -144,21 +134,7 @@ public static class DateTimeOffsetsUtil
     public static List<(DateTimeOffset startAt, DateTimeOffset endAt)> GetMonthlyDateTimeOffsetsBetween(DateTimeOffset startAt, DateTimeOffset endAt, TimeZoneInfo timeZoneInfo)
     {
         if (ReferenceEquals(timeZoneInfo, TimeZoneInfo.Utc))
-        {
-            (int firstYear, int firstMonth, _) = startAt.UtcDateTime;
-            (int lastYear, int lastMonth, _) = endAt.UtcDateTime;
-            int count = Math.Max(1, (lastYear - firstYear) * 12 + lastMonth - firstMonth + 1);
-            var months = new List<(DateTimeOffset, DateTimeOffset)>(count);
-            var start = new DateTime(firstYear, firstMonth, 1, 0, 0, 0, DateTimeKind.Utc);
-            for (int i = 0; i < count; i++)
-            {
-                DateTime next = start.AddMonths(1);
-                months.Add((start, next.AddTicks(-1)));
-                start = next;
-            }
-
-            return months;
-        }
+            return GetUtcMonthlyDateTimeOffsetsBetween(startAt, endAt);
 
         DateTimeOffset startDate = startAt.ToStartOfTzMonth(timeZoneInfo);
         DateTimeOffset nextStart = startDate.ToStartOfNextTzMonth(timeZoneInfo);
@@ -184,5 +160,53 @@ public static class DateTimeOffsetsUtil
         }
 
         return result;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static List<(DateTimeOffset startAt, DateTimeOffset endAt)> GetUtcWeeklyDateTimeOffsetsBetween(DateTimeOffset startAt, DateTimeOffset endAt)
+    {
+        const long ticksPerWeek = 7 * TimeSpan.TicksPerDay;
+        // The DateTime epoch is a Monday. Weeks in UTC always have exactly seven days.
+        long first = startAt.UtcTicks / ticksPerWeek * ticksPerWeek;
+        int count = 1 + (int)(Math.Max(0L, endAt.UtcTicks - first) / ticksPerWeek);
+        var weeks = new List<(DateTimeOffset, DateTimeOffset)>(count);
+        CollectionsMarshal.SetCount(weeks, count);
+        Span<(DateTimeOffset, DateTimeOffset)> ranges = CollectionsMarshal.AsSpan(weeks);
+        for (int i = 0; i < ranges.Length; i++, first += ticksPerWeek)
+        {
+            var start = new DateTimeOffset(new DateTime(first, DateTimeKind.Utc));
+            ranges[i] = (start, start.AddTicks(ticksPerWeek - 1));
+        }
+
+        return weeks;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static List<(DateTimeOffset startAt, DateTimeOffset endAt)> GetUtcMonthlyDateTimeOffsetsBetween(DateTimeOffset startAt, DateTimeOffset endAt)
+    {
+        (int year, int month, _) = startAt.UtcDateTime;
+        (int lastYear, int lastMonth, _) = endAt.UtcDateTime;
+        int count = Math.Max(1, (lastYear - year) * 12 + lastMonth - month + 1);
+        var months = new List<(DateTimeOffset, DateTimeOffset)>(count);
+        CollectionsMarshal.SetCount(months, count);
+        Span<(DateTimeOffset, DateTimeOffset)> ranges = CollectionsMarshal.AsSpan(months);
+        var start = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        for (int i = 0; i < ranges.Length; i++)
+        {
+            // Keep AddMonths' overflow behavior for the final representable month.
+            DateTime next = year == 9999 && month == 12
+                ? start.AddMonths(1)
+                : start.AddTicks(DateTime.DaysInMonth(year, month) * TimeSpan.TicksPerDay);
+            ranges[i] = (start, next.AddTicks(-1));
+            start = next;
+            if (++month > 12)
+            {
+                month = 1;
+                year++;
+            }
+        }
+
+        return months;
     }
 }
