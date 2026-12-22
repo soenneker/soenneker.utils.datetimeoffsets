@@ -78,4 +78,19 @@ public sealed class DateTimeOffsetsUtilTests
                 throw new InvalidOperationException("Month boundaries must be contiguous.");
         }
     }
+
+    [Test]
+    public void Utc_months_match_calendar_boundaries_across_centuries()
+    {
+        var start = new System.DateTime(1899, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+        var ranges = DateTimeOffsetsUtil.GetMonthlyDateTimeOffsetsBetween(start, start.AddMonths(2420), TimeZoneInfo.Utc);
+        if (ranges.Count != 2421)
+            throw new InvalidOperationException("Incorrect month count.");
+
+        for (int i = 0; i < ranges.Count; i++)
+        {
+            if (ranges[i].startAt != start.AddMonths(i) || ranges[i].endAt != start.AddMonths(i + 1).AddTicks(-1))
+                throw new InvalidOperationException($"Incorrect range for month {i}.");
+        }
+    }
 }

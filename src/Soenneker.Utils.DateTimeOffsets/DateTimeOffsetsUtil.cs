@@ -192,12 +192,17 @@ public static class DateTimeOffsetsUtil
         Span<(DateTimeOffset, DateTimeOffset)> ranges = CollectionsMarshal.AsSpan(months);
         var start = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
 
+        const long day = TimeSpan.TicksPerDay;
+        ReadOnlySpan<long> monthTicks = [31 * day, 28 * day, 31 * day, 30 * day, 31 * day, 30 * day,
+                                         31 * day, 31 * day, 30 * day, 31 * day, 30 * day, 31 * day];
         for (int i = 0; i < ranges.Length; i++)
         {
-            // Keep AddMonths' overflow behavior for the final representable month.
-            DateTime next = year == 9999 && month == 12
-                ? start.AddMonths(1)
-                : start.AddTicks(DateTime.DaysInMonth(year, month) * TimeSpan.TicksPerDay);
+            long ticks = monthTicks[month - 1];
+            if (month == 2 && DateTime.IsLeapYear(year))
+                ticks += day;
+
+            // Preserve AddMonths' exception for December 9999.
+            DateTime next = month == 12 && year == 9999 ? start.AddMonths(1) : start.AddTicks(ticks);
             ranges[i] = (start, next.AddTicks(-1));
             start = next;
             if (++month > 12)
